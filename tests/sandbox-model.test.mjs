@@ -36,6 +36,8 @@ import {
   allInstructionEncodings,
   serializeSandbox,
   deserializeSandbox,
+  serializeSandboxAsync,
+  deserializeSandboxAsync,
   normalizeSandboxExt,
 } from '../src/sandboxModel.js';
 import { buildMarchString } from '../src/marchUtils.js';
@@ -297,6 +299,31 @@ test('serializeSandbox and deserializeSandbox roundtrip preserved state accurate
   assert.equal(restored[0].id, 'Xaccelerator');
   assert.equal(restored[0].instructions.length, 1);
   assert.equal(restored[0].instructions[0].mnemonic, 'XMACC');
+});
+
+test('serializeSandboxAsync falls back to JSON when deflate-raw is unsupported', async () => {
+  const originalCompressionStream = globalThis.CompressionStream;
+  let requestedFormat;
+  globalThis.CompressionStream = class {
+    constructor(format) {
+      requestedFormat = format;
+      throw new TypeError('Unsupported compression format');
+    }
+  };
+
+  try {
+    const original = [
+      { id: 'Xsample', name: 'Sample', opcode: 0x0b, instructions: [{ mnemonic: 'XTEST' }] },
+    ];
+
+    const serialized = await serializeSandboxAsync(original);
+    assert.equal(requestedFormat, 'deflate-raw');
+    assert.ok(serialized.length > 0);
+    assert.ok(!serialized.startsWith('c:'));
+    assert.deepEqual(await deserializeSandboxAsync(serialized), original.map(normalizeSandboxExt));
+  } finally {
+    globalThis.CompressionStream = originalCompressionStream;
+  }
 });
 
 // ---------------------------------------------------------------------------

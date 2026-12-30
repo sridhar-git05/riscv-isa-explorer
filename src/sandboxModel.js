@@ -866,15 +866,21 @@ export async function serializeSandboxAsync(extensions) {
     const jsonStr = JSON.stringify(extensions);
     // Use native browser compression (very smart/modern way to avoid pako/lz-string)
     if (typeof CompressionStream !== 'undefined') {
-      const stream = new Blob([jsonStr]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-      const compressed = await new Response(stream).arrayBuffer();
-      const bytes = new Uint8Array(compressed);
-      let binaryStr = '';
-      // chunked to avoid max arguments limits
-      for (let i = 0; i < bytes.length; i += 1024) {
-        binaryStr += String.fromCharCode(...bytes.subarray(i, i + 1024));
+      try {
+        const stream = new Blob([jsonStr])
+          .stream()
+          .pipeThrough(new CompressionStream('deflate-raw'));
+        const compressed = await new Response(stream).arrayBuffer();
+        const bytes = new Uint8Array(compressed);
+        let binaryStr = '';
+        // chunked to avoid max arguments limits
+        for (let i = 0; i < bytes.length; i += 1024) {
+          binaryStr += String.fromCharCode(...bytes.subarray(i, i + 1024));
+        }
+        return 'c:' + toBase64Url(btoa(binaryStr));
+      } catch {
+        // Fall back when this browser does not support deflate-raw.
       }
-      return 'c:' + toBase64Url(btoa(binaryStr));
     }
     return toBase64Url(btoa(jsonStr));
   } catch {
