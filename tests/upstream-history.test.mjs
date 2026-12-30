@@ -1023,7 +1023,9 @@ test('the weekly workflow keeps what the summaries were written from', () => {
     path.join(root, '.github/workflows/sync-upstream-history.yml'),
     'utf8',
   );
-  assert.ok(workflow.includes(`path: ${path.relative(root, TRANSCRIPTS)}/`));
+  assert.ok(
+    workflow.includes(`path: ${path.relative(root, TRANSCRIPTS).replaceAll('\\', '/')}/`),
+  );
 });
 
 test('a long discussion is summarised in parts, each citing only its own messages', async () => {
